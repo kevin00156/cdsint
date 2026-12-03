@@ -25,7 +25,7 @@ and cdsint/refusals.py what it will not run, cdsint/job_file.py reads a
 trace job before anything starts, cdsint/target.py and cdsint/headless.py
 are the two forms, cdsint/verify.py is the round trip, cdsint/update.py
 replaces a downloaded install, cdsint/link.py puts it in the IDEs' menus
-and takes it out, cdsint/toolbar.py adds the toolbar button, cdsint/release.py says which one this is and
+and takes it out, cdsint/toolbar.py adds the toolbar buttons, cdsint/release.py says which one this is and
 cdsint/reminders.py says when an update or a link is due, cdsint/report.py does
 the printing, cds/core/exits.py holds SPEC 4.3's exit codes and
 cdsint/exits.py the exception that carries one. This file is what becomes of

@@ -1,0 +1,20 @@
+[
+  {
+    "Name": "Project_export",
+    "Desc": "Write the project's objects out as .st files in the sync folder",
+    "Icon": "icons\\export.ico",
+    "Path": "Project_export.py"
+  },
+  {
+    "Name": "Project_import",
+    "Desc": "Read the .st files in the sync folder back into the project",
+    "Icon": "icons\\import.ico",
+    "Path": "Project_import.py"
+  },
+  {
+    "Name": "Project_watch",
+    "Desc": "Start the watcher so cdsint works from a terminal; click again to stop it",
+    "Icon": "icons\\watch.ico",
+    "Path": "Project_watch.py"
+  }
+]

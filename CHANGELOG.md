@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+### Unreleased
+
+- **The toolbar gets export, import and watch buttons, each with its own
+  icon, instead of one dropdown marked "Py".** The dropdown's icon is fixed
+  inside the vendor's scripting plug-in, and it said nothing about cdsint. The
+  plug-in also reads named script commands, with icons, from a `Script
+  Commands` folder beside ScriptDir; `cdsint link` now makes that folder a
+  junction onto `stub\`, which holds their `config.json` and icons, and
+  `cdsint toolbar` puts the three commands on the toolbar. Watch is a
+  terminal. **Run `cdsint link`, close every IDE, and run `cdsint toolbar`** to
+  switch: it replaces the dropdown where the install put it. `cdsint update`
+  links the folder but, as before, never touches the toolbar. A real
+  `Script Commands` folder somebody already has is left alone and named.
+
 ### 0.7.0 (2026-11-24) — download through the open IDE, built-in IO in git
 
 - **`cdsint plc download --target`.** A deployment ran `verify --project` and

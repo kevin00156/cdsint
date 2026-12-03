@@ -116,6 +116,15 @@ Docker at hand, the same check by hand:
 docker run --rm -v "$PWD:/src:ro" <the job's image> python -B /src/tools/py27_compile.py /src
 ```
 
+**`tools/make_icons.py`** draws `stub/icons/*.ico`, the pictures on the
+export, import and watch toolbar buttons, so they are redrawn from code rather
+than edited as binaries nobody can review. Plain CPython with Pillow, which
+nothing else here needs:
+
+```
+python tools/make_icons.py
+```
+
 And the one that is not an instrument: **`tools/_root.py`** puts the install
 root on `sys.path` so the others can import `engine/` and `cds/`. Nothing to
 run; it is imported.

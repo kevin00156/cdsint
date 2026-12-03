@@ -429,9 +429,9 @@ logout`, `plc run`, `plc stop`, `trace save` and `trace show` only the first
 | `list` | n/a | n/a | list the IDEs that are listening. It asks "who is listening", not about one IDE, so it takes neither form |
 | `update` | n/a | n/a | replace a body `irm/setup.ps1` downloaded with the newest release, checked against its published SHA-256 (8), then run the new body's own `link` (D17). Refuses on a clone and while any CODESYS-family IDE is running |
 | `version` | n/a | n/a | print `SCRIPT_VERSION`, the body's path and whether `irm/setup.ps1` put it there, and the Python and Windows versions. Never reaches the network; the daily reminder (D17) already says when a newer release is out. `cdsint --version` prints its first line |
-| `link [--script-dir D]` | n/a | n/a | junction every IDE's `ScriptDir\cdsint` onto this body's `stub\` and write `stub\body.path` (5.3). A ScriptDir needing an elevated shell is skipped without one, and a real directory in the way is left alone; either makes it exit 1 |
-| `unlink [--script-dir D]` | n/a | n/a | remove every `ScriptDir\cdsint` junction that points at this body's `stub\`. A junction onto another body and a real directory are left alone. Exit 1 only when a junction of this body's is still there (an elevated shell was needed, or the removal failed); no IDE found is exit 0 |
-| `toolbar` | n/a | n/a | put the dropdown of ScriptDir scripts first on the first toolbar of every IDE, by adding one item to its `.opt.tbar` and keeping the original as `.cdsint-backup`. Run by `irm/setup.ps1`, which ignores its exit code, and never by `update`, so a removed button stays removed. Changes nothing while any CODESYS-family IDE is running. An IDE without the scripting plug-in that provides the command would ignore the item, so it is skipped and reported, and is not a failure. Exit 1 when an IDE that could have the button is left without it (running, never opened, a file of an unknown shape) or none was found |
+| `link [--script-dir D]` | n/a | n/a | junction every IDE's `ScriptDir\cdsint`, and the `Script Commands` beside that ScriptDir, onto this body's `stub\` and write `stub\body.path` (5.3). A ScriptDir needing an elevated shell is skipped without one, and a real directory in the way is left alone; either makes it exit 1 |
+| `unlink [--script-dir D]` | n/a | n/a | remove every `ScriptDir\cdsint` and `Script Commands` junction that points at this body's `stub\`. A junction onto another body and a real directory are left alone. Exit 1 only when a junction of this body's is still there (an elevated shell was needed, or the removal failed); no IDE found is exit 0 |
+| `toolbar` | n/a | n/a | put export, import and watch buttons first on the first toolbar of every IDE, by adding the three script commands `link` provides (5.3) to its `.opt.tbar` and keeping the original as `.cdsint-backup`; the ScriptDir dropdown earlier releases put first there is replaced. Run by `irm/setup.ps1`, which ignores its exit code, and never by `update`, so a removed button stays removed: any one of the three already there counts as done. Changes nothing while any CODESYS-family IDE is running. An IDE without the scripting plug-in would ignore the items, and so would one whose commands are not linked; the first is skipped and reported and is not a failure, the second says to run `link`. Exit 1 when an IDE that could have the buttons is left without them (running, never opened, not linked, a file of an unknown shape) or none was found |
 | `ping`, `status`, `stop` | yes | n/a | the watcher's lifecycle, not under permission control |
 | `export [--delete-orphans]` | yes | yes | write the IDE project out as `.st` |
 | `import -y` | yes | yes | read the `.st` back into the IDE, disk wins |
@@ -735,7 +735,19 @@ ScriptDir\cdsint\                       what the IDE scans; only the three stubs
       Project_export.py   hard-codes the body path, adds it to sys.path, calls the body
       Project_import.py
       Project_watch.py
+
+Script Commands\                        beside ScriptDir; the same stub folder
+      config.json         the toolbar buttons: name, icon, script, in command order
+      icons\*.ico
 ```
+
+The plug-in reads up to sixteen script commands from `Script Commands\config.json`
+in the install's own directory and sixteen more in the other place it looks for
+ScriptDir; each is a command a toolbar can show, with its own icon. The
+ScriptDir dropdown's icon is fixed in the plug-in's DLL, which is why the
+buttons are these commands. Linking the whole folder, rather than merging into
+a `config.json` somebody else wrote, keeps each entry's position, and so the
+command the toolbar names, fixed by the stub's own file.
 
 The ScriptDir location differs across the three vendors; it is the easiest
 trap at install time, and the installer has to work it out itself:

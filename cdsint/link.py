@@ -8,6 +8,16 @@ and nothing else of ours is reachable from there (SPEC 5.3). stub\\body.path
 tells the stubs where the body is. Whichever body runs this is the one
 linked: a downloaded one, or the clone somebody is editing.
 
+The same stub\\ is also the "Script Commands" directory beside each
+ScriptDir. The scripting plug-in reads up to sixteen commands of its own from
+the config.json there, each with a name and an icon, and those are the toolbar
+buttons (cdsint/toolbar.py): the ScriptDir dropdown's icon is fixed inside the
+vendor's DLL. The whole directory is the junction, rather than a config.json
+merged into somebody's own, so each command's position, and with it the
+command the toolbar names, is fixed by stub\\config.json alone. The plug-in
+looks beside both places it looks for ScriptDir, so beside whichever one
+cdsint links is always the one it reads.
+
 This used to live in irm/setup.ps1, untested, which is why a newly installed
 IDE could only be added by downloading the whole body again. setup.ps1 calls
 this now, and so does `cdsint update`.
@@ -37,6 +47,7 @@ from cds.ide.entries import REPO_ROOT
 from cdsint import installs, report
 
 MENU_FOLDER = "cdsint"
+COMMANDS_FOLDER = "Script Commands"
 
 LINKED = "linked"            # made or repointed just now
 ALREADY = "already"          # pointed here before this ran
@@ -71,6 +82,15 @@ def targets(script_dir=None):
             for names, path, admin in grouped.values()]
 
 
+def commands_dir(script_dir):
+    return os.path.join(os.path.dirname(script_dir), COMMANDS_FOLDER)
+
+
+def menus_of(script_dir):
+    """The junctions onto this body that one ScriptDir gets."""
+    return [os.path.join(script_dir, MENU_FOLDER), commands_dir(script_dir)]
+
+
 def points_here(menu):
     """Is menu a junction onto this body's stub directory?"""
     try:
@@ -101,13 +121,12 @@ def make_junction(link, target):
         raise OSError((done.stderr or done.stdout).strip())
 
 
-def link_one(script_dir, needs_admin):
-    """Point one ScriptDir at this body. Returns (state, detail)."""
-    menu = os.path.join(script_dir, MENU_FOLDER)
+def link_one(menu, needs_admin):
+    """Point one junction at this body. Returns (state, detail)."""
     if points_here(menu):
         return ALREADY, menu
     if needs_admin and not is_elevated():
-        return NEEDS_ADMIN, script_dir
+        return NEEDS_ADMIN, menu
     if os.path.lexists(menu):
         try:
             os.readlink(menu)
@@ -115,7 +134,7 @@ def link_one(script_dir, needs_admin):
             return OCCUPIED, menu
         os.unlink(menu)
     try:
-        os.makedirs(script_dir, exist_ok=True)
+        os.makedirs(os.path.dirname(menu), exist_ok=True)
         make_junction(menu, stub_dir())
     except OSError as error:
         return FAILED, "%s: %s" % (menu, error)
@@ -129,15 +148,14 @@ def write_body_path():
         handle.write(REPO_ROOT)
 
 
-def unlink_one(script_dir, needs_admin):
-    """Take this body out of one ScriptDir. Returns (state, detail)."""
-    menu = os.path.join(script_dir, MENU_FOLDER)
+def unlink_one(menu, needs_admin):
+    """Take one junction onto this body out. Returns (state, detail)."""
     if not os.path.lexists(menu):
-        return NONE, script_dir
+        return NONE, menu
     if not points_here(menu):
         return OTHER, menu
     if needs_admin and not is_elevated():
-        return NEEDS_ADMIN, script_dir
+        return NEEDS_ADMIN, menu
     try:
         os.unlink(menu)
     except OSError as error:
@@ -146,11 +164,12 @@ def unlink_one(script_dir, needs_admin):
 
 
 def _each(script_dir, act):
-    """act on every ScriptDir found, or the one given. One row per ScriptDir."""
+    """act on each junction of every ScriptDir found, or of the one given."""
     rows = []
     for names, path, admin in targets(script_dir):
-        state, detail = act(path, admin)
-        rows.append({"ide": names, "state": state, "detail": detail})
+        for menu in menus_of(path):
+            state, detail = act(menu, admin)
+            rows.append({"ide": names, "state": state, "detail": detail})
     return rows
 
 
