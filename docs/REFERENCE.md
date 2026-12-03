@@ -162,7 +162,7 @@ Every command that touches a project takes one of two forms, and never both:
 | `list` | — | — | which IDEs are listening; it asks about this machine, not about one IDE |
 | `update` | — | — | replace a downloaded install with the newest release, once it matches its published SHA-256, and link any IDE added since |
 | `version` | — | — | which cdsint this is, where it runs from, and on what Python and Windows; paste it into a bug report |
-| `link [--script-dir D]` | — | — | put this install in every IDE's Scripts menu |
+| `link [--script-dir D]` | — | — | put this install in every IDE's Scripts menu; a toolbar still carrying an earlier release's dropdown first gets the three buttons instead |
 | `unlink [--script-dir D]` | — | — | take this install out of every IDE's Scripts menu; a menu pointing at another cdsint stays |
 | `toolbar` | — | — | put export, import and watch buttons on every IDE's toolbar; the install runs it once, and every IDE must be closed |
 | `ping`, `status`, `stop` | yes | — | one listener's lifecycle |

@@ -13,9 +13,11 @@ All notable changes to this project will be documented in this file.
   Commands` folder beside ScriptDir; `cdsint link` now makes that folder a
   junction onto `stub\`, which holds their `config.json` and icons, and
   `cdsint toolbar` puts the three commands on the toolbar. Watch is a
-  terminal. **Run `cdsint link`, close every IDE, and run `cdsint toolbar`** to
-  switch: it replaces the dropdown where the install put it. `cdsint update`
-  links the folder but, as before, never touches the toolbar. A real
+  terminal. Upgrading needs nothing more than `cdsint update` with the IDEs
+  closed: the `cdsint link` it runs replaces the dropdown where the install
+  put it, and only that, so a dropdown or button you removed or moved stays
+  as you left it. An IDE open at the time is swapped by the next `cdsint
+  link` or update. A real
   `Script Commands` folder somebody already has is left alone and named.
 
 ### 0.7.0 (2026-11-24) — download through the open IDE, built-in IO in git

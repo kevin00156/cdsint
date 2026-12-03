@@ -42,8 +42,11 @@ not invent one: the file holds every toolbar's whole layout.
 
 irm/setup.ps1 runs this once, and `cdsint update` deliberately does not, or a
 button somebody removed would come back with each release; so one already
-there counts as all three. Uninstalling leaves them: unlink takes the commands
-away, and the IDE hides a button whose command is gone.
+there counts as all three. What `link`, and so every update, does run is
+swap_everywhere: only where an earlier release's dropdown still sits first,
+which happens once, so an upgrade needs no command of its own. Uninstalling
+leaves them: unlink takes the commands away, and the IDE hides a button whose
+command is gone.
 
 CPython only: the CLI side never runs inside the IDE.
 """
@@ -80,6 +83,7 @@ NO_FILE = "button_no_file"            # this IDE has never been opened
 IDE_OPEN = "button_ide_open"
 UNRECOGNISED = "button_unrecognised"
 FAILED = "button_failed"
+_NO_DROPDOWN = "button_no_dropdown"   # swap_everywhere only; never shown
 
 _NOTHING_LEFT_TO_DO = (ADDED, ALREADY, NO_COMMAND)
 
@@ -168,13 +172,24 @@ def _replace(path, original, patched):
     os.replace(new, path)
 
 
-def add_to_file(path, guids):
-    """Put the buttons in one .opt.tbar. Returns (state, detail)."""
+def starts_with_dropdown(raw):
+    """Whether the first toolbar begins with the dropdown earlier releases put."""
+    first = _first_commands(raw, 1)
+    return bool(first and first[0] and first[0].lower() == DROPDOWN_GUID)
+
+
+def add_to_file(path, guids, wanted=None):
+    """Put the buttons in one .opt.tbar. Returns (state, detail).
+
+    wanted, given the file's bytes, may say to leave it be.
+    """
     try:
         with open(path, "rb") as handle:
             raw = handle.read()
         if any(guid.encode("utf-16-le") in raw for guid in guids):
             return ALREADY, path
+        if wanted is not None and not wanted(raw):
+            return _NO_DROPDOWN, path
         patched = with_buttons(raw, guids)
         if patched is None:
             return UNRECOGNISED, path
@@ -202,7 +217,7 @@ def has_command(install):
                                       _SCRIPT_ENGINE_PLUGIN))
 
 
-def _rows_for(install):
+def _rows_for(install, wanted=None):
     if not has_command(install):
         return [{"ide": install["name"], "state": NO_COMMAND,
                  "detail": install["plugins"]}]
@@ -216,7 +231,7 @@ def _rows_for(install):
     guids = guids_for(install)
     rows = []
     for path in files:
-        state, detail = add_to_file(path, guids)
+        state, detail = add_to_file(path, guids, wanted)
         rows.append({"ide": install["name"], "state": state, "detail": detail})
     return rows
 
@@ -231,6 +246,22 @@ def add_everywhere():
         return [{"ide": "every IDE", "state": IDE_OPEN,
                  "detail": ", ".join(running)}]
     return [row for install in installs.find() for row in _rows_for(install)]
+
+
+def swap_everywhere():
+    """The files where an earlier release's dropdown became the buttons.
+
+    Quiet about everything else: `link` runs this on the way, and an open IDE
+    or a file left as it was is no news there; the next link tries again.
+    """
+    try:
+        if update.running_ides():
+            return []
+    except Failure:
+        return []
+    return [row for install in installs.find()
+            for row in _rows_for(install, starts_with_dropdown)
+            if row["state"] == ADDED]
 
 
 def run(ns):

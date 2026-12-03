@@ -91,6 +91,22 @@ def run_verify(ns, runner):
     return verify_code(results, problems)
 
 
+def run_link(ns):
+    """`link`, then the toolbar swap that lets an upgrade need no command.
+
+    Here rather than in link.py because toolbar.py already needs link. Only
+    the plain form shows the swap: `update` reads `link --json` as a list of
+    menu rows, and the release doing the reading may be older than this one.
+    -ScriptDir means one IDE's menu, as irm/setup.ps1 has it, so no toolbar.
+    """
+    code = link.run(ns)
+    if not ns.script_dir:
+        swapped = toolbar.swap_everywhere()
+        if swapped and not ns.json:
+            report.show_toolbars(swapped)
+    return code
+
+
 def verify_code(results, problems):
     """Which of verify's results decides its exit code.
 
@@ -157,7 +173,7 @@ def exit_code(result):
 # says they take neither form; this says which function answers each.
 ABOUT_THIS_MACHINE = {"installs": run_installs, "list": run_list,
                       "version": run_version, "update": update.run,
-                      "link": link.run, "unlink": link.run_unlink,
+                      "link": run_link, "unlink": link.run_unlink,
                       "toolbar": toolbar.run}
 
 

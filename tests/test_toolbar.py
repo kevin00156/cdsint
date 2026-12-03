@@ -198,11 +198,12 @@ def install(name, profile, *roots):
             "user_options": [str(r) for r in roots]}
 
 
-def options_file(root, profile, hashed="UserOptions-1", prefix="CODESYS"):
+def options_file(root, profile, hashed="UserOptions-1", prefix="CODESYS",
+                 first_items=(NEW,)):
     folder = root / hashed
     os.makedirs(str(folder), exist_ok=True)
     return write(folder / ("%s (%s).opt.tbar" % (prefix, profile)),
-                 encoded(tbar()))
+                 encoded(tbar(first_items=first_items)))
 
 
 def test_each_install_gets_its_own_profiles_file_only(machine):
@@ -363,3 +364,55 @@ def test_the_stub_config_names_three_scripts_and_icons_that_exist():
         icon = os.path.join(stub, *entry["Icon"].split("\\"))
         with open(icon, "rb") as handle:
             assert handle.read(4) == b"\x00\x00\x01\x00"
+
+
+def test_link_swaps_the_dropdown_an_earlier_release_put_first(machine):
+    """An upgrade runs only `link`, so that is where the swap must happen."""
+    root, found = machine
+    old = options_file(root, "SP20", "A", first_items=(toolbar.DROPDOWN_GUID,
+                                                       NEW))
+    found.append(install("SP20", "SP20", root))
+    assert toolbar.swap_everywhere() == [
+        {"ide": "SP20", "state": toolbar.ADDED, "detail": old}]
+    assert commands(read(old))[0] == list(BUTTONS) + [NEW]
+
+
+@pytest.mark.parametrize("first_items", [
+    (NEW,), (NEW, toolbar.DROPDOWN_GUID)], ids=["removed", "moved"])
+def test_link_leaves_a_toolbar_without_the_dropdown_first(machine,
+                                                          first_items):
+    """A dropdown removed or moved by hand was the user's choice."""
+    root, found = machine
+    path = options_file(root, "SP20", first_items=first_items)
+    before = read(path)
+    found.append(install("SP20", "SP20", root))
+    assert toolbar.swap_everywhere() == []
+    assert read(path) == before
+
+
+def test_link_swaps_nothing_and_says_nothing_while_an_ide_runs(machine,
+                                                               monkeypatch):
+    root, found = machine
+    path = options_file(root, "SP20", first_items=(toolbar.DROPDOWN_GUID,))
+    before = read(path)
+    found.append(install("SP20", "SP20", root))
+    monkeypatch.setattr(toolbar.update, "running_ides",
+                        lambda: ["CODESYS.exe"])
+    assert toolbar.swap_everywhere() == []
+    assert read(path) == before
+
+
+@pytest.mark.parametrize("argv, swaps, shown", [
+    (["link"], True, True),
+    (["link", "--json"], True, False),
+    (["link", "--script-dir", "X"], False, False)])
+def test_the_link_command_swaps_unless_aimed_at_one_menu(
+        machine, monkeypatch, capsys, argv, swaps, shown):
+    root, found = machine
+    path = options_file(root, "SP20", first_items=(toolbar.DROPDOWN_GUID,))
+    found.append(install("SP20", "SP20", root))
+    monkeypatch.setattr(link, "link_all", lambda _script_dir: [
+        {"ide": "SP20", "state": link.ALREADY, "detail": "menu"}])
+    assert cli.run(cli.flags.build_parser().parse_args(argv)) == EXIT_OK
+    assert (commands(read(path))[0][0] == BUTTONS[0]) == swaps
+    assert (path in capsys.readouterr().out) == shown
