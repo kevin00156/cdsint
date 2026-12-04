@@ -4,10 +4,8 @@
 Everything cdsint prints is printed here. One printer for both forms: a
 `--target` round trip and a `--project` launch hand back the same result
 record (SPEC 4.3), and printing them differently would make the two forms
-feel like two tools. The runners used to print as well — a lock warning here,
-a kill warning there, the `list` table somewhere else — and the cost was that
-`--json` could not be honoured in one place, so a caller reading JSON got
-prose on stderr it had no way to attach to anything.
+feel like two tools. One place is also what lets `--json` hold everywhere,
+with no prose on stderr that a caller reading JSON could not place.
 
 --json prints the record untouched. Everything else is a summary, and the
 rule for the summary is that anything a caller would have to go and look up
@@ -234,6 +232,8 @@ _TOOLBAR_SAYS = {
                       "toolbar` again",
     "button_ide_open": "skipped: close every CODESYS-family IDE and run "
                        "`cdsint toolbar` again; running:",
+    "button_waiting": "still the old Py dropdown: close every CODESYS-family "
+                      "IDE and run `cdsint link` again; running:",
     "button_unrecognised": "left alone: not the toolbar file shape cdsint "
                            "knows; add the buttons in Tools > Customize",
     "button_failed": "failed",

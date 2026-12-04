@@ -83,6 +83,7 @@ NO_COMMAND = "button_no_command"      # this IDE has no such command to show
 NOT_LINKED = "button_not_linked"      # the commands have no config to read
 NO_FILE = "button_no_file"            # this IDE has never been opened
 IDE_OPEN = "button_ide_open"
+WAITING = "button_waiting"            # the dropdown stays while an IDE runs
 UNRECOGNISED = "button_unrecognised"
 FAILED = "button_failed"
 _NO_DROPDOWN = "button_no_dropdown"   # swap_everywhere only; never shown
@@ -292,6 +293,44 @@ def swap_everywhere():
     return [row for install in installs.find()
             for row in _rows_for(install, has_dropdown)
             if row["state"] == ADDED]
+
+
+def left_for_later():
+    """A row for each IDE whose toolbar keeps the dropdown because an IDE runs.
+
+    `link` swaps nothing then and `update` may not have asked for the IDEs to
+    be closed, so without this the buttons simply fail to appear. Nothing
+    when no IDE runs: the swap has had its chance, and closing an IDE would
+    not fix a file it left alone.
+    """
+    try:
+        running = update.running_ides()
+    except Failure:
+        return []
+    if not running:
+        return []
+    return [{"ide": install["name"], "state": WAITING,
+             "detail": ", ".join(running)}
+            for install in installs.find() if _swap_due(install)]
+
+
+def _swap_due(install):
+    commands = link.commands_dir(install["script_dir"])
+    if not has_command(install) or not link.points_here(commands):
+        return False
+    guids = guids_for(install)
+    return any(_due(path, guids) for path in files_of(install))
+
+
+def _due(path, guids):
+    try:
+        with open(path, "rb") as handle:
+            raw = handle.read()
+    except OSError:
+        return False
+    if any(guid.encode("utf-16-le") in raw for guid in guids):
+        return False
+    return has_dropdown(raw)
 
 
 def run(ns):

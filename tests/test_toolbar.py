@@ -437,3 +437,75 @@ def test_the_link_command_swaps_unless_aimed_at_one_menu(
     assert cli.run(cli.flags.build_parser().parse_args(argv)) == EXIT_OK
     assert (commands(read(path))[0][0] == BUTTONS[0]) == swaps
     assert (path in capsys.readouterr().out) == shown
+
+
+def ide_running(monkeypatch):
+    monkeypatch.setattr(toolbar.update, "running_ides",
+                        lambda: ["DIADesigner-AX.exe"])
+
+
+def test_a_dropdown_kept_by_an_open_ide_is_said(machine, monkeypatch):
+    """Otherwise `link` with an IDE open leaves the old icon and says nothing,
+    which is how Kevin met it on 2026-12-04."""
+    root, found = machine
+    options_file(root, "DIA", first_items=(NEW, toolbar.DROPDOWN_GUID))
+    found.append(install("Delta", "DIA", root))
+    ide_running(monkeypatch)
+    assert toolbar.left_for_later() == [
+        {"ide": "Delta", "state": toolbar.WAITING,
+         "detail": "DIADesigner-AX.exe"}]
+
+
+@pytest.mark.parametrize("first_items", [
+    (NEW,), (toolbar.DROPDOWN_GUID,) + BUTTONS],
+    ids=["no dropdown", "buttons there too"])
+def test_nothing_is_said_for_a_toolbar_the_swap_would_not_touch(
+        machine, monkeypatch, first_items):
+    root, found = machine
+    options_file(root, "SP21", first_items=first_items)
+    found.append(install("SP21", "SP21", root))
+    ide_running(monkeypatch)
+    assert toolbar.left_for_later() == []
+
+
+def test_nothing_is_said_when_no_ide_runs(machine):
+    root, found = machine
+    options_file(root, "SP21", first_items=(toolbar.DROPDOWN_GUID,))
+    found.append(install("SP21", "SP21", root))
+    assert toolbar.left_for_later() == []
+
+
+def test_nothing_is_said_for_an_ide_whose_commands_are_not_linked(
+        machine, monkeypatch):
+    """The link rows already say that one, and closing an IDE would not fix
+    it."""
+    root, found = machine
+    options_file(root, "DIA", first_items=(toolbar.DROPDOWN_GUID,))
+    found.append(install("Delta", "DIA", root))
+    ide_running(monkeypatch)
+    monkeypatch.setattr(toolbar.link, "points_here", lambda _menu: False)
+    assert toolbar.left_for_later() == []
+
+
+@pytest.mark.parametrize("argv", [["link"], ["update"]])
+def test_link_and_update_both_say_it(machine, monkeypatch, capsys, argv):
+    root, found = machine
+    options_file(root, "DIA", first_items=(toolbar.DROPDOWN_GUID,))
+    found.append(install("Delta", "DIA", root))
+    ide_running(monkeypatch)
+    monkeypatch.setattr(link, "link_all", lambda _script_dir: [
+        {"ide": "Delta", "state": link.ALREADY, "detail": "menu"}])
+    monkeypatch.setattr(cli.update, "run", lambda ns: EXIT_OK)
+    assert cli.run(cli.flags.build_parser().parse_args(argv)) == EXIT_OK
+    out = capsys.readouterr().out
+    assert "still the old Py dropdown" in out and "DIADesigner-AX.exe" in out
+
+
+def test_update_json_does_not_say_it(machine, monkeypatch, capsys):
+    root, found = machine
+    options_file(root, "DIA", first_items=(toolbar.DROPDOWN_GUID,))
+    found.append(install("Delta", "DIA", root))
+    ide_running(monkeypatch)
+    monkeypatch.setattr(cli.update, "run", lambda ns: EXIT_OK)
+    cli.run(cli.flags.build_parser().parse_args(["update", "--json"]))
+    assert capsys.readouterr().out == ""

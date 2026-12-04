@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+### 0.7.3 (2026-12-04) — say when an open IDE kept the old toolbar dropdown
+
+- **`cdsint link` and `cdsint update` say which IDEs still show the old Py
+  dropdown because an IDE was open.** The swap to the three buttons waits
+  until no CODESYS-family IDE runs, and 0.7.2 waited without a word: an
+  update with nothing new to install does not ask for the IDEs to be closed,
+  and an elevated `cdsint link` for Delta is usually run with one open, so the
+  buttons simply did not appear. Each such IDE is now named, with what to do:
+  close every IDE and run `cdsint link` again. Not under `--json`.
+
 ### 0.7.2 (2026-12-04) — toolbar buttons with their own icons, PDO import rebuilds channels
 
 - **Importing a `.device` file that assigns or removes a PDO rebuilds the

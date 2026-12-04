@@ -101,10 +101,24 @@ def run_link(ns):
     """
     code = link.run(ns)
     if not ns.script_dir:
-        swapped = toolbar.swap_everywhere()
-        if swapped and not ns.json:
-            report.show_toolbars(swapped)
+        show_swap(toolbar.swap_everywhere() + toolbar.left_for_later(), ns)
     return code
+
+
+def run_update(ns):
+    """`update`, then which toolbars its `link` had to leave for later.
+
+    Said here, by the process the user started, because the `link` that
+    `update` runs answers in --json.
+    """
+    code = update.run(ns)
+    show_swap(toolbar.left_for_later(), ns)
+    return code
+
+
+def show_swap(rows, ns):
+    if rows and not ns.json:
+        report.show_toolbars(rows)
 
 
 def verify_code(results, problems):
@@ -172,7 +186,7 @@ def exit_code(result):
 # one, and putting it in the IDEs' menus or taking it out. cdsint/flags.py
 # says they take neither form; this says which function answers each.
 ABOUT_THIS_MACHINE = {"installs": run_installs, "list": run_list,
-                      "version": run_version, "update": update.run,
+                      "version": run_version, "update": run_update,
                       "link": run_link, "unlink": link.run_unlink,
                       "toolbar": toolbar.run}
 
