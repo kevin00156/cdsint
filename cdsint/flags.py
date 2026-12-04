@@ -93,7 +93,7 @@ COMMANDS = {
         flags=[("--script-dir", NAME,
                 "unlink this ScriptDir only, instead of every one found")]),
     "toolbar": Command(
-        "put the dropdown of ScriptDir scripts on every IDE's toolbar; "
+        "put export, import and watch buttons on every IDE's toolbar; "
         "irm/setup.ps1 runs it once, and every IDE must be closed",
         NO_IDE),
     "ping": Command("check that an IDE is answering", WATCHER),

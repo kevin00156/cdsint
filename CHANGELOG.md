@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ---
 
-### Unreleased (0.7.1)
+### 0.7.2 (2026-12-04) — toolbar buttons with their own icons, PDO import rebuilds channels
 
 - **Importing a `.device` file that assigns or removes a PDO rebuilds the
   slave's channel list.** Import wrote the assignment and the sync manager
@@ -20,6 +20,21 @@ All notable changes to this project will be documented in this file.
   whatever the file changed, and also when an earlier version left it so: an
   import that used to pass on such a device now exits 1. The fix is the slave's
   Process Data page.
+- **The toolbar gets export, import and watch buttons, each with its own
+  icon, instead of one dropdown marked "Py".** The dropdown's icon is fixed
+  inside the vendor's scripting plug-in, and it said nothing about cdsint. The
+  plug-in also reads named script commands, with icons, from a `Script
+  Commands` folder beside ScriptDir; `cdsint link` now makes that folder a
+  junction onto `stub\`, which holds their `config.json` and icons, and
+  `cdsint toolbar` puts the three commands on the toolbar. Watch is a
+  terminal. Upgrading needs nothing more than `cdsint update` with the IDEs
+  closed: the `cdsint link` it runs replaces the dropdown with the three
+  buttons where it stands, whether the install or you put it there, and does
+  nothing else, so a button you removed stays removed. An IDE open at the
+  time is swapped by the next `cdsint link` or update. Delta keeps ScriptDir
+  inside Program Files, so its buttons need `cdsint link` from an elevated
+  shell, as its menu always has. A real `Script Commands` folder somebody
+  already has is left alone and named.
 
 ### 0.7.0 (2026-11-24) — download through the open IDE, built-in IO in git
 

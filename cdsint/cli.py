@@ -25,7 +25,7 @@ and cdsint/refusals.py what it will not run, cdsint/job_file.py reads a
 trace job before anything starts, cdsint/target.py and cdsint/headless.py
 are the two forms, cdsint/verify.py is the round trip, cdsint/update.py
 replaces a downloaded install, cdsint/link.py puts it in the IDEs' menus
-and takes it out, cdsint/toolbar.py adds the toolbar button, cdsint/release.py says which one this is and
+and takes it out, cdsint/toolbar.py adds the toolbar buttons, cdsint/release.py says which one this is and
 cdsint/reminders.py says when an update or a link is due, cdsint/report.py does
 the printing, cds/core/exits.py holds SPEC 4.3's exit codes and
 cdsint/exits.py the exception that carries one. This file is what becomes of
@@ -89,6 +89,22 @@ def run_verify(ns, runner):
     report.show_verify(problems, runner.describe(),
                        results[-1]["changes"] if results else None, ns.json)
     return verify_code(results, problems)
+
+
+def run_link(ns):
+    """`link`, then the toolbar swap that lets an upgrade need no command.
+
+    Here rather than in link.py because toolbar.py already needs link. Only
+    the plain form shows the swap: `update` reads `link --json` as a list of
+    menu rows, and the release doing the reading may be older than this one.
+    -ScriptDir means one IDE's menu, as irm/setup.ps1 has it, so no toolbar.
+    """
+    code = link.run(ns)
+    if not ns.script_dir:
+        swapped = toolbar.swap_everywhere()
+        if swapped and not ns.json:
+            report.show_toolbars(swapped)
+    return code
 
 
 def verify_code(results, problems):
@@ -157,7 +173,7 @@ def exit_code(result):
 # says they take neither form; this says which function answers each.
 ABOUT_THIS_MACHINE = {"installs": run_installs, "list": run_list,
                       "version": run_version, "update": update.run,
-                      "link": link.run, "unlink": link.run_unlink,
+                      "link": run_link, "unlink": link.run_unlink,
                       "toolbar": toolbar.run}
 
 

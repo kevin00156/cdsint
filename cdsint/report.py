@@ -180,18 +180,18 @@ def show_version(about, want_json=False):
 
 
 # What each state of `cdsint link` and `cdsint unlink` means to the person
-# reading it.
+# reading it, whichever of an IDE's junctions the row's path is.
 _LINK_SAYS = {
-    "linked": "in the Scripts menu now; restart the IDE",
-    "already": "already in the Scripts menu",
-    "needs_admin": "skipped: this ScriptDir needs an elevated shell; run "
+    "linked": "linked to this cdsint now; restart the IDE",
+    "already": "already linked to this cdsint",
+    "needs_admin": "skipped: this directory needs an elevated shell; run "
                    "this again as administrator",
     "occupied": "skipped: a directory that is not a cdsint junction is in "
                 "the way; move it and run `cdsint link` again",
     "failed": "failed",
-    "removed": "taken out of the Scripts menu; restart the IDE",
-    "none": "no cdsint menu here",
-    "other": "left alone: this menu is another cdsint install's, or a "
+    "removed": "taken out; restart the IDE",
+    "none": "nothing of cdsint's here",
+    "other": "left alone: this is another cdsint install's junction, or a "
              "directory that is not a cdsint junction",
 }
 
@@ -226,14 +226,16 @@ _TOOLBAR_SAYS = {
     "button_added": "on the toolbar at its next start",
     "button_already": "already on the toolbar",
     "button_no_command": "skipped: this IDE has no scripting plug-in, so it "
-                         "cannot show the button; nothing to do",
+                         "cannot show the buttons; nothing to do",
+    "button_not_linked": "skipped: the buttons' commands are not linked; "
+                         "run `cdsint link`, then `cdsint toolbar` again",
     "button_no_file": "skipped: this IDE has no toolbar settings until it has "
                       "been opened; start it once, close it, and run `cdsint "
                       "toolbar` again",
     "button_ide_open": "skipped: close every CODESYS-family IDE and run "
                        "`cdsint toolbar` again; running:",
-    "button_unrecognised": "left alone: this toolbar file is not the shape "
-                           "cdsint knows; add the button in Tools > Customize",
+    "button_unrecognised": "left alone: not the toolbar file shape cdsint "
+                           "knows; add the buttons in Tools > Customize",
     "button_failed": "failed",
 }
 

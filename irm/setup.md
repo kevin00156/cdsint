@@ -80,24 +80,27 @@ makes each one's `ScriptDir\cdsint` an NTFS junction onto the body's `stub\`,
 and writes the body's location into `stub\body.path`, one line, no BOM. The
 IDE scans ScriptDir recursively and menus every `.py` it finds, which is why
 only the three stubs are reachable from there and everything else stays
-outside. Downloaded or cloned, it is the same junction. The script used to do
+outside. The `Script Commands` folder beside each ScriptDir becomes the same
+kind of junction, so the scripting plug-in finds the toolbar buttons'
+`config.json` and icons in `stub\`. Downloaded or cloned, it is the same junction. The script used to do
 this itself, in PowerShell with no tests; now an IDE installed later is added
 by `cdsint link` alone, without downloading anything.
 
 A directory that is already at `ScriptDir\cdsint` and is not a junction is
 not deleted: it is somebody's, and `link` names it and moves on.
 
-**Runs `cdsint toolbar` from that body**, which puts a dropdown of the ScriptDir
-scripts first on each IDE's Standard toolbar, by adding one item to the
+**Runs `cdsint toolbar` from that body**, which puts export, import and watch
+buttons first on each IDE's Standard toolbar, by adding three items to the
 `.opt.tbar` file the IDE's own Customize dialog writes. The original is kept
 beside it as `.cdsint-backup`. It changes nothing while any CODESYS-family IDE is
 running, and an IDE never opened has no such file yet; either way it says so and
 the install carries on, because a missing button is no reason to fail one. Run
 `cdsint toolbar` once the IDEs are closed, or after opening the new one once. An
-IDE without the scripting plug-in cannot show the button, and is reported as such.
+IDE without the scripting plug-in cannot show the buttons, and is reported as such.
 With `-ScriptDir` this step is skipped. `cdsint update` never runs it, so a button
-you removed stays removed, and `-Uninstall` leaves the button in place: nothing
-tells it from one added by hand, and it lists whatever else is in ScriptDir.
+you removed stays removed; the `link` it runs only swaps the old Py
+dropdown, wherever it is on a toolbar, for the three buttons in its place. `-Uninstall` leaves the items in the file; its
+`unlink` takes the commands away, and the IDE hides a button whose command is gone.
 
 **Installs the command:** `python -m pip install -e <body>`. The `-e` is what
 lets the command find `profiles\` and `stub\` beside its packages.
