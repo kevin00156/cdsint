@@ -13,8 +13,9 @@ beside ScriptDir. Command n is the config's entry n, counted from 0 in the
 install's own directory and from 16 in the other place the plug-in looks; the
 GUIDs are read off the plug-in, and 4.0, 4.1 and 4.2 all have the same ones.
 The plug-in's ScriptDir dropdown, whose icon is fixed inside the DLL, is what
-earlier releases put there; found first on the first toolbar, where they put
-it, it is replaced, so an upgrade does not leave both.
+earlier releases put there, and what people added by hand before that. It is
+replaced by the buttons where it stands, on whichever toolbar, so an upgrade
+does not leave both and a dropdown somebody placed keeps its place.
 
 That file is the IDE's and holds the user's layout, and its format is
 undocumented. So the one thing changed is the items, the original is kept
@@ -22,7 +23,8 @@ beside it the first time, and a file that is not the expected shape is
 reported and left alone. An IDE that is open may hold its own idea of the
 toolbars, so nothing is written while any of them runs.
 
-The buttons go first on the first toolbar. Measured on 2026-11-06: every
+Without a dropdown the buttons go first on the first toolbar. Measured on
+2026-11-06: every
 supported IDE has Standard there. Finding it by name would break if that name
 is localised, and placing it beside another button would break for whoever
 removed that button.
@@ -43,8 +45,8 @@ not invent one: the file holds every toolbar's whole layout.
 irm/setup.ps1 runs this once, and `cdsint update` deliberately does not, or a
 button somebody removed would come back with each release; so one already
 there counts as all three. What `link`, and so every update, does run is
-swap_everywhere: only where an earlier release's dropdown still sits first,
-which happens once, so an upgrade needs no command of its own. Uninstalling
+swap_everywhere: only where a dropdown is still on a toolbar, which happens
+once, so an upgrade needs no command of its own. Uninstalling
 leaves them: unlink takes the commands away, and the IDE hides a button whose
 command is gone.
 
@@ -95,8 +97,8 @@ _FIRST_ITEMS = re.compile(
     r'(?:(?!<List Name="Items").)*'
     r'<List Name="Items"[^>]*(?<!/)>(\r?\n)', re.DOTALL)
 
-# The dropdown as the item right after that opening. A hand-added item carries
-# an InfoCache line too.
+# The dropdown as one item, from its indentation to its line end. A
+# hand-added item carries an InfoCache line too.
 _DROPDOWN_ITEM = re.compile(
     r'[ \t]*<Single Type="[^"]*" Method="IArchivable">\s*'
     r'<Single Name="CommandGuid" Type="System.Guid">%s</Single>\s*'
@@ -113,29 +115,53 @@ def guids_for(install):
 
 
 def with_buttons(raw, guids):
-    """The file's bytes with the buttons first on the first toolbar.
+    """The file's bytes with the buttons in the dropdown's place, or first on
+    the first toolbar when it has none.
 
     None when they are not the shape every supported IDE writes. The result is
-    parsed back and checked, because a regex over XML is only trusted once the
-    XML agrees with it.
+    parsed back and must hold exactly the toolbars expected, because a regex
+    over XML is only trusted once the XML agrees with it.
     """
-    if not raw.startswith(codecs.BOM_UTF16_LE):
+    before = _toolbars(raw)
+    if before is None:
         return None
-    try:
-        text = raw[len(codecs.BOM_UTF16_LE):].decode("utf-16-le")
-    except UnicodeDecodeError:
+    text = raw[len(codecs.BOM_UTF16_LE):].decode("utf-16-le")
+    place = _dropdown_place(text) or _first_place(text)
+    if place is None:
         return None
-    match = _FIRST_ITEMS.search(text)
-    if match is None:
-        return None
-    rest = text[match.end():]
-    dropdown = _DROPDOWN_ITEM.match(rest)
-    if dropdown is not None:
-        rest = rest[dropdown.end():]
-    items = "".join(_item(guid, match.group(1)) for guid in guids)
-    result = codecs.BOM_UTF16_LE + (text[:match.end()] + items + rest).encode(
+    start, end, newline = place
+    expected = _expected(before, list(guids), start != end)
+    items = "".join(_item(guid, newline) for guid in guids)
+    result = codecs.BOM_UTF16_LE + (text[:start] + items + text[end:]).encode(
         "utf-16-le")
-    return result if _first_commands(result, len(guids)) == list(guids) else None
+    return result if expected and _toolbars(result) == expected else None
+
+
+def _dropdown_place(text):
+    found = _DROPDOWN_ITEM.search(text)
+    if found is None:
+        return None
+    newline = "\r\n" if found.group(0).endswith("\r\n") else "\n"
+    return found.start(), found.end(), newline
+
+
+def _first_place(text):
+    found = _FIRST_ITEMS.search(text)
+    return None if found is None else (found.end(), found.end(),
+                                       found.group(1))
+
+
+def _expected(before, guids, replacing):
+    """before with the buttons for its first dropdown, or ahead of the first
+    toolbar's items; None when there is no such place."""
+    for index, bar in enumerate(before):
+        if replacing and DROPDOWN_GUID in bar:
+            at = bar.index(DROPDOWN_GUID)
+            return (before[:index] + [bar[:at] + guids + bar[at + 1:]] +
+                    before[index + 1:])
+    if replacing or not before:
+        return None
+    return [guids + before[0]] + before[1:]
 
 
 def _item(guid, newline):
@@ -146,18 +172,28 @@ def _item(guid, newline):
     return newline.join(lines)
 
 
-def _first_commands(raw, count):
-    """The commands of the first toolbar's first count items, or None."""
+def _toolbars(raw):
+    """Each toolbar's command GUIDs, lower case, or None for a file that is
+    not UTF-16 XML with a toolbar list."""
+    if not raw.startswith(codecs.BOM_UTF16_LE):
+        return None
     try:
+        raw[len(codecs.BOM_UTF16_LE):].decode("utf-16-le")
         root = ElementTree.fromstring(raw)
-    except ElementTree.ParseError:
+    except (UnicodeDecodeError, ElementTree.ParseError):
         return None
-    first_bar = root.find("List[@Name='Toolbars']/Single")
-    if first_bar is None:
+    bars = root.find("List[@Name='Toolbars']")
+    if bars is None:
         return None
-    items = first_bar.findall("List[@Name='Items']/Single")[:count]
-    found = [item.find("Single[@Name='CommandGuid']") for item in items]
-    return [None if guid is None else guid.text for guid in found]
+    return [[(guid.text or "").lower()
+             for guid in bar.findall("List[@Name='Items']/Single/"
+                                     "Single[@Name='CommandGuid']")]
+            for bar in bars.findall("Single")]
+
+
+def has_dropdown(raw):
+    """Whether any toolbar holds the ScriptDir dropdown."""
+    return any(DROPDOWN_GUID in bar for bar in _toolbars(raw) or [])
 
 
 def _replace(path, original, patched):
@@ -170,12 +206,6 @@ def _replace(path, original, patched):
     with open(new, "wb") as handle:
         handle.write(patched)
     os.replace(new, path)
-
-
-def starts_with_dropdown(raw):
-    """Whether the first toolbar begins with the dropdown earlier releases put."""
-    first = _first_commands(raw, 1)
-    return bool(first and first[0] and first[0].lower() == DROPDOWN_GUID)
 
 
 def add_to_file(path, guids, wanted=None):
@@ -260,7 +290,7 @@ def swap_everywhere():
     except Failure:
         return []
     return [row for install in installs.find()
-            for row in _rows_for(install, starts_with_dropdown)
+            for row in _rows_for(install, has_dropdown)
             if row["state"] == ADDED]
 
 

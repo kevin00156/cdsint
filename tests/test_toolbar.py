@@ -82,11 +82,26 @@ def test_the_dropdown_earlier_releases_put_first_is_replaced():
     assert commands(result) == [list(BUTTONS) + [NEW], [LANE]]
 
 
-def test_a_dropdown_somebody_moved_elsewhere_stays():
-    raw = encoded(tbar(first_items=(NEW, toolbar.DROPDOWN_GUID)))
+def test_a_dropdown_placed_by_hand_becomes_the_buttons_where_it_stood():
+    raw = encoded(tbar(first_items=(NEW, toolbar.DROPDOWN_GUID, LANE)))
     result = toolbar.with_buttons(raw, BUTTONS)
-    assert commands(result) == [
-        list(BUTTONS) + [NEW, toolbar.DROPDOWN_GUID], [LANE]]
+    assert commands(result) == [[NEW] + list(BUTTONS) + [LANE], [LANE]]
+
+
+def test_a_dropdown_on_another_toolbar_is_replaced_there():
+    raw = encoded(tbar(second_items=(LANE, toolbar.DROPDOWN_GUID)))
+    result = toolbar.with_buttons(raw, BUTTONS)
+    assert commands(result) == [[NEW], [LANE] + list(BUTTONS)]
+
+
+@pytest.mark.parametrize("newline", ["\r\n", "\n"])
+def test_only_the_dropdown_changes_when_it_is_replaced(newline):
+    text = tbar(first_items=(NEW, toolbar.DROPDOWN_GUID), newline=newline)
+    result = toolbar.with_buttons(encoded(text), BUTTONS)
+    items = "".join(toolbar._item(g, newline) for g in BUTTONS)
+    dropdown = toolbar._DROPDOWN_ITEM.search(text)
+    assert result == encoded(text[:dropdown.start()] + items +
+                             text[dropdown.end():])
 
 
 @pytest.mark.parametrize("newline", ["\r\n", "\n"])
@@ -377,13 +392,19 @@ def test_link_swaps_the_dropdown_an_earlier_release_put_first(machine):
     assert commands(read(old))[0] == list(BUTTONS) + [NEW]
 
 
-@pytest.mark.parametrize("first_items", [
-    (NEW,), (NEW, toolbar.DROPDOWN_GUID)], ids=["removed", "moved"])
-def test_link_leaves_a_toolbar_without_the_dropdown_first(machine,
-                                                          first_items):
-    """A dropdown removed or moved by hand was the user's choice."""
+def test_link_swaps_a_dropdown_placed_by_hand_too(machine):
     root, found = machine
-    path = options_file(root, "SP20", first_items=first_items)
+    path = options_file(root, "SP21", first_items=(NEW, toolbar.DROPDOWN_GUID))
+    found.append(install("SP21", "SP21", root))
+    assert [r["state"] for r in toolbar.swap_everywhere()] == [toolbar.ADDED]
+    assert commands(read(path))[0] == [NEW] + list(BUTTONS)
+
+
+def test_link_leaves_a_toolbar_without_the_dropdown(machine):
+    """No dropdown means it was removed, or never there: either way the
+    buttons are `cdsint toolbar`'s to add, and a removed one stays removed."""
+    root, found = machine
+    path = options_file(root, "SP20")
     before = read(path)
     found.append(install("SP20", "SP20", root))
     assert toolbar.swap_everywhere() == []

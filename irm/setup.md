@@ -98,8 +98,8 @@ the install carries on, because a missing button is no reason to fail one. Run
 `cdsint toolbar` once the IDEs are closed, or after opening the new one once. An
 IDE without the scripting plug-in cannot show the buttons, and is reported as such.
 With `-ScriptDir` this step is skipped. `cdsint update` never runs it, so a button
-you removed stays removed; the `link` it runs only swaps an earlier release's
-dropdown, still first on the toolbar, for the three buttons. `-Uninstall` leaves the items in the file; its
+you removed stays removed; the `link` it runs only swaps the old Py
+dropdown, wherever it is on a toolbar, for the three buttons in its place. `-Uninstall` leaves the items in the file; its
 `unlink` takes the commands away, and the IDE hides a button whose command is gone.
 
 **Installs the command:** `python -m pip install -e <body>`. The `-e` is what

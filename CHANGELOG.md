@@ -14,9 +14,9 @@ All notable changes to this project will be documented in this file.
   junction onto `stub\`, which holds their `config.json` and icons, and
   `cdsint toolbar` puts the three commands on the toolbar. Watch is a
   terminal. Upgrading needs nothing more than `cdsint update` with the IDEs
-  closed: the `cdsint link` it runs replaces the dropdown where the install
-  put it, and only that, so a dropdown or button you removed or moved stays
-  as you left it. An IDE open at the time is swapped by the next `cdsint
+  closed: the `cdsint link` it runs replaces the dropdown with the three
+  buttons where it stands, whether the install or you put it there, and does
+  nothing else, so a button you removed stays removed. An IDE open at the time is swapped by the next `cdsint
   link` or update. A real
   `Script Commands` folder somebody already has is left alone and named.
 
