@@ -39,6 +39,9 @@ def machine(tmp_path, monkeypatch):
     monkeypatch.setattr(link, "is_elevated", lambda: False)
     found = []
     monkeypatch.setattr(link.installs, "find", lambda: found)
+    # `link` through the CLI also swaps toolbars, which tests/test_toolbar.py
+    # covers; left real, it would ask this machine which IDEs run.
+    monkeypatch.setattr(cli.toolbar, "swap_everywhere", lambda: [])
     return tmp_path, found
 
 
