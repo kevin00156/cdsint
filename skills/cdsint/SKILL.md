@@ -133,7 +133,7 @@ cdsint plc download -y --project C:\p\line.project --install 3.5.21.40 --sync-di
 
 The `plc` commands touch a machine, and each has two gates in front of it.
 **The project has to allow it**: the `plc` key in the settings file lists the
-words `connect`, `download`, `trace`, `login`, `online_change`, `run` and `stop`,
+words `connect`, `download`, `trace`, `test`, `login`, `online_change`, `run` and `stop`,
 and a command that is not allowed is exit 5 with the file, the current list and
 what to add named in the message. No flag answers that one — ask the user to
 add the word. **And the call has to be confirmed**: `plc download`,
@@ -161,7 +161,7 @@ Every `--project` `plc` command needs `--gateway IP [--port N]` (exit 2
 without it): found by the project's device name, the controller can be the
 wrong one, and the wrong one passes every check. An IDE profile with more than one gateway also
 needs `--gateway-name NAME` to say which one reaches it; the refusal lists the
-names. `-y` on `connect` or `trace` is exit 2 too.
+names. `-y` on `connect`, `trace` or `test` is exit 2 too.
 
 `plc trace` records variables from a controller that is at `MATCH`, without
 downloading anything. It also refuses a working copy that differs from its last
@@ -206,6 +206,27 @@ it, instead of one made from the job: the job then holds only `duration_s`,
 `out` and optionally `formats`, `min_complete`, `max_gap_periods` (anything
 else is exit 2, pointing at `trace apply`). `data.trace` names the trace that
 recorded.
+
+### Running the project's unit tests on the controller: `plc test`
+
+The tests are IEC code in the project, written against the kit in
+`kit/cdstest/` (copy its four `.st` files into the application's folder and
+`import -y`; its README has a test program). The application runs them; `plc
+test` waits for `CdsTest.bDone`, reads the results back, and is exit 0 only
+when at least one test ran and none failed:
+
+```
+cdsint plc download -y --project C:\p\line.project --install 3.5.21.40 --gateway 192.168.1.5
+cdsint plc test --project C:\p\line.project --install 3.5.21.40 --gateway 192.168.1.5 --junit out\plc.xml
+```
+
+It refuses what `plc trace` refuses before logging in (not `MATCH`, a working
+copy changed since its download, a stopped application), so `plc download -y`
+first, with the user's word. It needs `test` in the `plc` list and
+`--gateway`, takes no `-y`, and has no `--target` form. A failure is named in
+the summary with its message; `data.cases` lists every test. `--within S`
+(default 30) is how long to wait for `bDone`; `--junit FILE` writes JUnit XML
+even when the run stops early. Not yet run against a real controller.
 
 ### Recording through the user's open IDE
 

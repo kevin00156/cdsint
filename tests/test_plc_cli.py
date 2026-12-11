@@ -131,20 +131,24 @@ def test_the_watcher_will_not_connect_to_a_plc_but_downloads():
     # plc download only into an IDE nobody is logged in from.
     assert "plc connect" not in entries.COMMANDS
     assert "plc download" in entries.COMMANDS
-    assert set(entries.WATCHER_REFUSES) == {"plc connect"}
+    assert set(entries.WATCHER_REFUSES) == {"plc connect", "plc test"}
 
 
 def test_the_watcher_refuses_by_name_rather_than_pretending_not_to_know():
     # A hand-written command file is the way one gets there, and "unknown
     # command" would send the reader looking for a typo.
+    # connect for the session it would take (D8), test for the wait (D5).
     for reason in entries.WATCHER_REFUSES.values():
-        assert "--project" in reason and "D8" in reason
+        assert "--project" in reason
+    assert "D8" in entries.WATCHER_REFUSES["plc connect"]
+    assert "D5" in entries.WATCHER_REFUSES["plc test"]
 
 
 def test_each_action_reaches_its_own_function():
     assert entries.SCRIPTS["plc connect"] == ("entry_plc.py", "connect")
     assert entries.SCRIPTS["plc download"] == ("entry_plc.py", "download")
     assert entries.SCRIPTS["plc trace"] == ("entry_plc.py", "record")
+    assert entries.SCRIPTS["plc test"] == ("entry_plc.py", "run_tests")
 
 
 def test_the_cli_spells_the_action_into_the_command_name():
@@ -156,7 +160,8 @@ def test_the_cli_spells_the_action_into_the_command_name():
                                         "port": None, "gateway_name": None,
                                         "job": None, "name": None,
                                         "stop": None, "method": None,
-                                        "no_boot_app": None, "after": None}
+                                        "no_boot_app": None, "after": None,
+                                        "within": None, "junit": None}
 
 
 def test_the_gateway_flags_reach_the_body():
@@ -169,7 +174,8 @@ def test_the_gateway_flags_reach_the_body():
                                         "gateway_name": "Gateway-3",
                                         "job": None, "name": None,
                                         "stop": None, "method": None,
-                                        "no_boot_app": None, "after": None}
+                                        "no_boot_app": None, "after": None,
+                                        "within": None, "junit": None}
 
 
 # --------------------------------------------------------------------------
@@ -288,3 +294,34 @@ def test_the_four_reach_distinct_functions():
 def test_the_headless_launcher_refuses_the_four_by_name():
     for name in ("plc login", "plc logout", "plc run", "plc stop"):
         assert "--target" in entries.HEADLESS_REFUSES[name]
+
+
+# --------------------------------------------------------------------------
+# plc test: --project only, needs --gateway, takes --within and --junit
+# --------------------------------------------------------------------------
+
+
+def test_plc_test_carries_within_and_an_absolute_junit():
+    ns = parse(["plc", "test", "--project", "P", "--install", "I",
+                "--gateway", "10.0.0.2", "--within", "90",
+                "--junit", "out/plc.xml"])
+    assert flags.wire_name(ns) == "plc test"
+    args = flags.command_args(ns)
+    assert args["within"] == 90
+    assert args["junit"] == os.path.abspath("out/plc.xml")
+
+
+def test_plc_test_needs_a_gateway(capsys):
+    err = refused(["plc", "test", "--project", "P", "--install", "I"], capsys)
+    assert "--gateway" in err
+
+
+def test_plc_test_is_refused_in_the_watcher_with_the_reason(capsys):
+    err = refused(["plc", "test", "--target", "X"], capsys)
+    assert "D5" in err
+
+
+def test_plc_test_confirms_nothing(capsys):
+    err = refused(["plc", "test", "-y", "--project", "P", "--install", "I",
+                   "--gateway", "10.0.0.2"], capsys)
+    assert "-y" in err or "--yes" in err

@@ -88,7 +88,7 @@ def recording(root, watch, handle, polls=99):
 
 def test_the_watcher_runs_plc_trace_but_not_connect():
     assert "plc trace" in entries.COMMANDS
-    assert set(entries.WATCHER_REFUSES) == {"plc connect"}
+    assert set(entries.WATCHER_REFUSES) == {"plc connect", "plc test"}
 
 
 def test_the_caller_is_answered_once_the_recording_is_done(root, watch):

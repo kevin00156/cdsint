@@ -150,9 +150,9 @@ def test_plc_takes_the_three_words(tmp_path):
     assert settings.read(path) == {"plc": ["connect", "download", "trace"]}
 
 
-def test_plc_recognises_exactly_the_seven_words():
-    assert settings.PLC_WORDS == ("connect", "download", "trace", "login",
-                                  "online_change", "run", "stop")
+def test_plc_recognises_exactly_the_eight_words():
+    assert settings.PLC_WORDS == ("connect", "download", "trace", "test",
+                                  "login", "online_change", "run", "stop")
     assert settings.PLC_METHODS == ("download", "online_change")
 
 

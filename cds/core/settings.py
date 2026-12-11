@@ -33,8 +33,8 @@ COUNT = "a whole number"
 # The only words the `plc` list recognises (SPEC 6.5): one per thing a
 # project may allow, not one per command -- `plc login` is gated by the word
 # of the method it logs in with, and `plc logout` by any of the login words.
-PLC_WORDS = ("connect", "download", "trace", "login", "online_change", "run",
-             "stop")
+PLC_WORDS = ("connect", "download", "trace", "test", "login", "online_change",
+             "run", "stop")
 # The words that name how a login may change the controller.
 PLC_METHODS = ("download", "online_change")
 ACTIONS = "a list of the words " + ", ".join(PLC_WORDS)

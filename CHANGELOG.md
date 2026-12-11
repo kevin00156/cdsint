@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+### Unreleased — unit tests on the controller: `plc test`
+
+- **`cdsint plc test` reads back the unit tests the program runs on the
+  controller, and fails the run when one failed.** Nothing could run IEC
+  tests in a pipeline: `build` says the code compiles, and nothing said it
+  does what it should on the machine. The tests are IEC code in the project,
+  written against the kit in `kit/cdstest/`, and the application runs them in
+  its own task; `plc test` waits for `CdsTest.bDone`, reads the counts and
+  each test by name, and exits 0 only when at least one ran and none failed.
+  `--junit FILE` writes the results as JUnit XML, also when the run stops
+  early. It asks what `plc trace` asks before logging in, because results
+  from a program that is not this copy's say nothing about it; those checks
+  now live in one place, `engine/plc_held.py`. The settings file needs the
+  new word `test`. Not yet run against a real controller (SPEC 6.13).
+
 ### 0.7.3 (2026-12-04) — say when an open IDE kept the old toolbar dropdown
 
 - **`cdsint link` and `cdsint update` say which IDEs still show the old Py
