@@ -33,9 +33,9 @@ def test_every_word_is_allowed_in_the_order_spec_lists_them():
         ide(allowed=["trace", "download", "connect"])["projects"])         == ["connect", "download", "trace"]
 
 
-def test_the_seven_words_are_allowed_in_the_order_spec_lists_them():
+def test_the_eight_words_are_allowed_in_the_order_spec_lists_them():
     reversed_words = list(reversed(settings.PLC_WORDS))
-    assert len(reversed_words) == 7
+    assert len(reversed_words) == 8
     assert permit.granted(
         ide(allowed=reversed_words)["projects"]) == list(settings.PLC_WORDS)
 

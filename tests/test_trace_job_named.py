@@ -87,3 +87,8 @@ def test_waits_s_is_the_jobs_duration_or_nothing():
     assert job_file.waits_s({"job": {"duration_s": 3.5}}) == 3.5
     assert job_file.waits_s({"job": None}) == 0.0
     assert job_file.waits_s({}) == 0.0
+
+
+def test_waits_s_adds_plc_tests_within_when_it_is_given():
+    assert job_file.waits_s({"within": 90}) == 90
+    assert job_file.waits_s({"within": None}) == 0.0

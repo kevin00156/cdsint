@@ -419,7 +419,7 @@ Every command has two forms (D2). `--target X` finds the watcher in an open
 IDE; `--project P --install I` starts a headless IDE. The two sets of flags are
 mutually exclusive, and argparse blocks them directly. Two groups of
 exceptions, each refused with its reason rather than left out: `plc connect`
-has only the second form (D8), and `plc login`, `plc
+has only the second form (D8), as does `plc test` (D5), and `plc login`, `plc
 logout`, `plc run`, `plc stop`, `trace save` and `trace show` only the first
 (6.12, 6.11).
 
@@ -442,6 +442,7 @@ logout`, `plc run`, `plc stop`, `trace save` and `trace show` only the first
 | `plc connect --gateway IP [--port N] [--gateway-name NAME]` | refused | yes | read-only: list files, pull `Application.crc`, compare with the value recorded at the last download |
 | `plc download -y --gateway IP [--port N] [--gateway-name NAME]` | yes, with `--after COUNT`, and only into a logged-out IDE; its device node is aimed at `--gateway` | yes | full download, write the boot application, start, read the CRC back and record it; in the watcher, log out again (6.6) |
 | `plc trace --gateway IP [--gateway-name NAME] [--name T] --job FILE` | n/a | yes | log in, record the variables the job names (or what trace `T` is set to record) into files, log out, without downloading the application (6.8) |
+| `plc test --gateway IP [--gateway-name NAME] [--within S] [--junit FILE]` | refused (D5) | yes | log in, wait for the unit tests the program runs on the controller to say they are done, read the results back, log out; `--junit` writes them as JUnit XML (6.13) |
 | `plc trace --name T --job FILE`, `plc trace --stop` | yes | n/a | record trace `T` through the login already open in that IDE; `--stop` ends that recording early (6.8, "In the watcher") |
 | `plc login` | yes | refused | log the IDE's active application in only if nothing on the controller would change; otherwise change nothing, exit 1, and say what differs and which `--method` values would apply it (6.12) |
 | `plc login -y --method download [--no-boot-app]` | yes | refused | log in with a full download, write the boot application, leave the application stopped (6.12) |
@@ -880,8 +881,8 @@ and the CLI side adds what only the outside knows: `stdout_reached`
 Where D8 lands.
 
 **The `plc` list in the settings file** (4.4), its elements recognised as
-exactly `connect`, `download`, `trace`, `login`, `online_change`, `run` and
-`stop`, case-insensitive, empty by default. A `plc` command checks it before
+exactly `connect`, `download`, `trace`, `test`, `login`, `online_change`,
+`run` and `stop`, case-insensitive, empty by default. A `plc` command checks it before
 running; if the command is not allowed it returns exit 5, and the refusal says
 three things: where the file is, what the value is now, and what to add. A
 misspelt word is not guessed into the right one; the function that reads the
@@ -893,7 +894,7 @@ gives it:
 
 | Command | Allowed by |
 |---|---|
-| `plc connect`, `plc download`, `plc trace` | the word of the same name |
+| `plc connect`, `plc download`, `plc trace`, `plc test` | the word of the same name |
 | `plc login` | `login` |
 | `plc login --method download` | `download` |
 | `plc login --method online_change` | `online_change` |
@@ -916,7 +917,7 @@ of them.
 **`-y`.** `plc download`, `plc login --method`, `plc run` and `plc stop` need
 it. Without it the command prints what this run would do, returns
 `needs_input`, exit 1, and nothing connects or changes; that is exactly the
-same as `import` without `-y`. `plc connect`, `plc trace`, a plain `plc login`
+same as `import` without `-y`. `plc connect`, `plc trace`, `plc test`, a plain `plc login`
 and `plc logout` change nothing the caller would confirm. `-y` and
 `--no-boot-app` on a plain `plc login` are accepted and ignored, because the
 parser's tables key on the action, not on `--method`, and no table form says
@@ -1918,6 +1919,64 @@ asked state is exit 1.
 `plc run -y`. The headless launcher refuses all four. Not measured as of the
 research: how long a downloading login holds the IDE beyond the bench's
 application (research 17.8), and the points research 17.11 lists.
+
+### 6.13 Unit tests on the controller
+
+`cdsint plc test --project P --install I --gateway IP [--port N]
+[--gateway-name NAME] [--within S] [--junit FILE]`. The unit tests are IEC
+code in the project, written against the kit in `kit/cdstest/`, and the
+application runs them: on the controller, in its task, with its own types and
+timing. The command does not run them. It waits until the kit's
+`CdsTest.bDone` reads TRUE, reads the results back through `read_value()`, and
+turns them into a verdict, an exit code and, with `--junit`, a JUnit XML file
+a CI system shows by test name. The steps are `engine/plc_test.py`, the
+arithmetic `cds/core/plc_tests.py`, listed in `engine/entry_plc.py`.
+
+**What it needs is what `plc trace` needs.** A controller running this
+working copy's program, unchanged, reached through a Keep login that applies
+nothing (6.8 steps 1 to 4, `engine/plc_held.py`): the CRC MATCHes, the IDE's
+download info agrees, `is_uptodate` is true, and the application is running.
+Tests that passed on a program that is not this copy's say nothing about it.
+`plc download -y` is the step before; this command never downloads, starts,
+stops or saves anything, so it takes no `-y` (exit 2) and its `plc` word,
+`test`, is the whole gate.
+
+**`--project` only.** It holds the script until the tests are done, and a
+watcher's timer may not wait (D5), so `--target` is refused at the parser and
+by the watcher, with that reason. `--gateway` is required, for the reason 6.6
+gives.
+
+| Step | Refuses with |
+|---|---|
+| a wait is lent (`--noUI`) | "this run cannot wait" (D5) |
+| `--gateway`, the device, the application | as every `plc` command |
+| the project has an object `CdsTest` | where the kit is and what to add |
+| the CRC MATCHes; the download info agrees; `is_uptodate` | as `plc trace` does, saying the results could not be said to be this copy's |
+| Keep login; the application runs | as `plc trace` does |
+| `CdsTest.bDone` is TRUE within `--within` (default 30 s) | that it was not, and that `--within` gives it longer |
+| the results read: `nTests`, `nFailed`, `nStored`, then each stored test's `sName`, `bPassed`, `sMessage` | which name could not be read |
+
+It always logs out. **The verdict** is ok only when at least one test ran,
+every test that ran was kept by name (`nStored` is not less than `nTests`; the
+kit keeps 200), and none failed. A failure is named in the summary with its
+message. `data` carries `controller`, `crc`, `why`, `uptodate`, `tests`,
+`failed`, `cases` (each `name`, `passed`, `message`), `within_s` and `junit`.
+
+**`--junit`.** One `<testsuite>` named after the project file, one
+`<testcase>` per stored test, a `<failure>` with its message for each that
+failed. A run that stops before the results still writes the file, with one
+failed testcase named after the suite whose message is why, so CI shows red
+with a reason rather than no tests at all. The folder is made if it is not
+there.
+
+**The deadline.** With `--project` the process deadline adds `--within` when
+it is given (`cdsint/job_file.py` `waits_s`); the 30 s default fits inside the
+step's own `--timeout`.
+
+**Not measured on a bench as of this writing:** that `read_value()` reads a
+GVL member and an array element's field by these names, how it shows a
+STRING (the parser takes `'text'` with IEC `$` escapes, `STRING#'text'`, or
+bare text), and that the kit compiles as written.
 
 ---
 

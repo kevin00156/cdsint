@@ -60,13 +60,15 @@ STOP_ALONE = ("--stop ends the recording a watcher is holding, and takes "
 STOP_IN_THE_WATCHER = ("--stop ends a recording a watcher is holding; a "
                        "--project run records within its own process and "
                        "ends by itself.")
-PLC_COMMANDS = ("connect", "download", "trace", "login", "logout", "run",
-                "stop")
+PLC_COMMANDS = ("connect", "download", "trace", "test", "login", "logout",
+                "run", "stop")
 ONLINE_COMMANDS = ("login", "logout", "run", "stop")
 TRACE_ACTIONS = ("list", "job", "apply", "save", "show")
 # The flags that aim every plc action at its controller.
 REACH = ("gateway", "port", "gateway_name")
 LISTS_ONLY = "trace list names every trace and takes nothing else."
+TESTS_WAIT = ("It holds the script until the controller's tests say they "
+              "are done, and a watcher's timer may not wait (SPEC D5).")
 WRONG_CONTROLLER = ("A controller found by the project's device name can be "
                     "the wrong one, and %s (SPEC 6.6).")
 
@@ -123,15 +125,16 @@ COMMANDS = {
                 "says what the import would have done")]),
     "plc": Command(
         "talk to the controller: read what it runs, download to it, log the "
-        "IDE's application in or out, run or stop it, or record a trace "
-        "from it",
+        "IDE's application in or out, run or stop it, record a trace from "
+        "it, or read back the unit tests it runs",
         EITHER,
         # Commands, not the settings file's permission words: the two lists
         # overlap but are not the same (cds/core/settings.py PLC_WORDS).
         action=PLC_COMMANDS,
         action_help="connect reads what the controller holds; download "
                     "writes this project to it; trace records a trace "
-                    "(--stop ends one a watcher is recording); login, "
+                    "(--stop ends one a watcher is recording); test reads "
+                    "back the unit tests the program runs on it; login, "
                     "logout, run and stop work on the application of the "
                     "IDE a watcher is in (--target only)",
         flags=[("-y/--yes", CONFIRM,
@@ -164,7 +167,11 @@ COMMANDS = {
                 "judging fields"),
                ("--stop", SWITCH,
                 "plc trace --target: end the recording the watcher is "
-                "holding")],
+                "holding"),
+               ("--within", NUMBER,
+                "plc test: seconds to wait for CdsTest.bDone (default 30)"),
+               ("--junit", PATH,
+                "plc test: also write the results as JUnit XML to this file")],
         needs={
             "connect": {"gateway": WRONG_CONTROLLER
                         % "the wrong controller can answer MATCH for a "
@@ -173,12 +180,16 @@ COMMANDS = {
                          % "a download to the wrong controller passes its "
                            "own read-back"},
             "trace": {"job": "The job file says how long to record and "
-                             "where to write (SPEC 6.8)."}},
+                             "where to write (SPEC 6.8)."},
+            "test": {"gateway": WRONG_CONTROLLER
+                     % "tests that passed on the wrong controller look "
+                       "exactly like tests that passed on the right one"}},
         takes={
             "connect": REACH,
             "download": REACH + ("yes", "after"),
             "trace": REACH + ("job", "name", "stop"),
             "trace --stop": ("stop",),
+            "test": REACH + ("within", "junit"),
             "login": ("method", "no_boot_app", "yes"),
             "logout": (),
             "run": ("yes",),
@@ -186,6 +197,7 @@ COMMANDS = {
         refuses=dict(
             [("connect", {"yes": ONLY_ONLINE}),
              ("trace", {"yes": ONLY_ONLINE}),
+             ("test", {"yes": ONLY_ONLINE}),
              ("trace --stop", {OTHERWISE: STOP_ALONE})]
             + [(action, dict((dest, BY_DEVICE) for dest in REACH))
                for action in ONLINE_COMMANDS]),
@@ -202,7 +214,8 @@ COMMANDS = {
             HEADLESS: {"trace --stop": {"stop": STOP_IN_THE_WATCHER},
                        "download": {"after": OWN_IDE}}},
         action_forms=dict(
-            [("connect", (HEADLESS, CONTROLLER_LOGIN))]
+            [("connect", (HEADLESS, CONTROLLER_LOGIN)),
+             ("test", (HEADLESS, TESTS_WAIT))]
             + [(action, (WATCHER, SESSION_IN_THE_IDE))
                for action in ONLINE_COMMANDS]),
         variant=("stop", "--stop")),

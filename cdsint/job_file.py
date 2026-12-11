@@ -64,9 +64,12 @@ def waits_s(args):
     A trace records for its job's duration_s: time the caller asked for, not
     time lost. Both forms add it: the headless process deadline, and the
     wait for the watcher's answer. trace apply hands over a definition with
-    no duration_s, which waits for nothing.
+    no duration_s, which waits for nothing. plc test waits up to --within
+    for the controller's tests; left out, its 30 s default fits inside the
+    step's own --timeout, so only a --within given is added.
     """
-    return (args.get("job") or {}).get("duration_s", 0.0)
+    return ((args.get("job") or {}).get("duration_s", 0.0)
+            + (args.get("within") or 0))
 
 
 def read_definition(path):

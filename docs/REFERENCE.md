@@ -175,6 +175,7 @@ Every command that touches a project takes one of two forms, and never both:
 | `plc connect --gateway IP [--port N] [--gateway-name NAME]` | — | yes | is the controller still holding the last download from here |
 | `plc download -y --gateway IP [--port N] [--gateway-name NAME]` | yes, with `--after COUNT` | yes | download to the controller, read the CRC back, write it down; through a watcher, only into a logged-out IDE, aiming its device node at `--gateway`, and logged out again afterwards |
 | `plc trace --gateway IP [--gateway-name NAME] [--name T] --job FILE` | — | yes | log in, record the variables a job file names (or what trace `T` records), log out, without downloading anything |
+| `plc test --gateway IP [--gateway-name NAME] [--within S] [--junit FILE]` | — | yes | wait for the unit tests the program runs on the controller, read the results back, fail on any that failed; `--junit` writes them for CI |
 | `plc trace --name T --job FILE`, `plc trace --stop` | yes | — | record trace `T` through the login already open in that IDE; `--stop` ends it early |
 | `plc login [-y --method download\|online_change] [--no-boot-app]` | yes | — | log the IDE's application in; without `--method` only when nothing on the controller changes, otherwise say what differs and which method would apply it |
 | `plc logout` | yes | — | log it out |
@@ -190,7 +191,8 @@ take, in both forms; with `--project` the deadline for the whole process is
 derived from it — a launch allowance, plus that many seconds per step, plus a
 shutdown allowance — so a four-step `verify` waits well past 120 seconds.
 A `plc trace` adds its job's `duration_s` on top, in both forms: `--timeout`
-bounds the work around the recording, not the recording itself.
+bounds the work around the recording, not the recording itself. A `plc test`
+adds its `--within` the same way, when one is given.
 `--json` prints the raw record. A `--project` run's record carries four
 fields the other form has no use for: `ide`, `sync_dir`, `report_path`, and
 `notes` — what the launcher had to say about the run rather than about the
@@ -283,7 +285,7 @@ cannot stand in for each other.
 
 - **The project has to allow it.** The `plc` key in the project's settings
   file is a list, and it recognises exactly `connect`, `download`, `trace`,
-  `login`, `online_change`, `run` and `stop`:
+  `test`, `login`, `online_change`, `run` and `stop`:
 
   ```json
   { "plc": ["connect", "download", "trace", "login", "run", "stop"] }
@@ -304,7 +306,7 @@ cannot stand in for each other.
   Without it: what the command would do, `needs_input`, exit 1, controller
   untouched. A plain `plc login` and `plc logout` need none (a `-y` or
   `--no-boot-app` on a plain `plc login` is accepted and ignored), and `plc
-  connect` and `plc trace` take none (a `-y` on those is exit 2).
+  connect`, `plc trace` and `plc test` take none (a `-y` on those is exit 2).
 
 Every `plc` command in the `--project` form also needs `--gateway`, and is
 exit 2 without it: a
@@ -579,6 +581,37 @@ shows it as `recording`. `--stop` ends the recording early: the first
 command then answers with `data.stopped_early` (`after_s`, `why`), and
 completeness is judged against the time it recorded. Closing the watcher in
 the IDE ends it the same way.
+
+### Testing on the controller: `plc test`
+
+The unit tests run where the program runs, on the controller, in its own task
+with its own types and timing. They are IEC code in the project, written
+against the four files in `kit/cdstest/` (its README has a test program to
+start from): each test calls `CdsTest_Check(name, ok, message)` or
+`CdsTest_EqualDint(name, got, wanted)`, and the program sets `CdsTest.bDone`
+when they have all run. `plc test` does not run them; it waits for `bDone`,
+reads the results back, and turns them into an exit code:
+
+```
+cdsint plc download -y --project Line.project --install 3.5.21.40 --gateway 10.0.0.2
+cdsint plc test --project Line.project --install 3.5.21.40 --gateway 10.0.0.2 --junit out\plc.xml
+```
+
+It asks what `plc trace` asks before it logs in, for the same reason: the
+controller has to be running this copy's program, unchanged (CRC `MATCH`, the
+IDE's download info, `is_uptodate`), and running, or the results are about
+some other program. So `plc download -y` is the step before it, and it never
+downloads, starts or stops anything itself. Exit 0 only when at least one test
+ran, every one that ran was kept by name (the kit keeps 200), and none failed;
+the summary names each failure with its message, and `data.cases` lists them
+all. `--within` (default 30 seconds) is how long to wait for `bDone`.
+`--junit FILE` writes the same results as JUnit XML for a CI system to show by
+name; a run that stops before the results still writes it, as one failed test
+that says why. `--project` only: it holds the script while it waits, which a
+watcher may not do. The settings file needs `test` in its `plc` list.
+
+Not yet measured on a bench: that `read_value()` reads these names as written
+and how it shows a STRING, and that the kit compiles as written (SPEC 6.13).
 
 ### Trace objects and their data: `trace`
 

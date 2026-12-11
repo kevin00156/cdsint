@@ -11,9 +11,9 @@ that record. The steps only a download takes are listed in download()
 below, beside connect()'s two, so that the difference between the commands
 is the first thing a reader sees.
 
-`trace` leans on the same answer: it records only from a controller that
-MATCHes, because a recording of variables from a program that is not this
-working copy's cannot be read against it (SPEC 6.8).
+`trace` and `test` lean on the same answer: it records only from a controller that
+MATCHes, because a recording of variables, or a test's result, from a
+program that is not this working copy's says nothing about it (SPEC 6.8).
 
 `login` and `logout` are the watcher's own session with the controller. A
 plain login changes nothing on it: it logs in only when nothing would be
@@ -25,7 +25,8 @@ This file is only the surface: the names cds/ide/entries.py presses, the
 question -y answers, and the order the steps run in. The steps themselves
 are engine/plc_trip.py, with download's own in engine/plc_download.py,
 trace's in engine/plc_trace_setup.py (offline) and engine/plc_trace.py
-(online), login's and logout's in engine/plc_session.py and a --method's in
+(online), test's in engine/plc_test.py, login's and logout's in
+engine/plc_session.py and a --method's in
 engine/plc_method.py, run's and stop's in engine/plc_power.py; reaching a
 controller is engine/plc_link.py, and how the question is actually answered
 -- why the offline CRC alone cannot answer it, what the record holds, and
@@ -55,6 +56,7 @@ from engine.plc_download_watch import WatchedDownloadTrip
 from engine.plc_method import MethodTrip
 from engine.plc_power import PowerTrip
 from engine.plc_session import SessionTrip
+from engine.plc_test import TestTrip
 from engine.plc_trace import TraceTrip
 from engine.plc_trace_watch import WatchedTrip
 from engine.plc_trip import Trip, first_problem
@@ -283,6 +285,26 @@ def record():
     if in_the_watcher():
         return watched(WatchedTrip(command_args, globals()))
     return traced(TraceTrip(command_args, globals()))
+
+
+def run_tests():
+    """Read back the controller's own unit tests (SPEC 6.13). Not test(),
+    for the reason record() is not trace(); --project form only (SPEC D5)."""
+    return tested(a_trip(TestTrip, "test"))
+
+
+def tested(trip):
+    """SPEC 6.13's steps on a trip made by the caller, as traced() is."""
+    unhandled.start()
+    return in_order(trip, [
+        trip.may_run,             # a wait lent to us
+        trip.reach_the_device,    # --gateway, the device, its application
+        trip.has_the_kit,         # CdsTest is in the project
+        trip.holds_our_download,  # CRC MATCH, or point at plc download -y
+        trip.the_ide_agrees,      # the IDE's download info names it too
+        trip.the_program_is_unchanged,  # or Keep would download the change
+        trip.run_on_controller,   # log in, running, bDone, results, log out
+    ]) or trip.verdict()
 
 
 def in_the_watcher():

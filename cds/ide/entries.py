@@ -42,6 +42,7 @@ SCRIPTS = {
     "plc connect": ("entry_plc.py", "connect"),
     "plc download": ("entry_plc.py", "download"),
     "plc trace": ("entry_plc.py", "record"),
+    "plc test": ("entry_plc.py", "run_tests"),
     # Not `run` and `stop`: engine/entry_plc.py is exec'd into the IDE's
     # script namespace, where a bare run or stop would shadow the IDE's own
     # names.
@@ -70,6 +71,10 @@ WATCHER_REFUSES = {
         "controller through a device connection of its own, and the watcher "
         "lives inside an IDE somebody is using: that would take their online "
         "session away from them (SPEC D8)."),
+    "plc test": (
+        "plc test only runs in the --project form. It holds the script until "
+        "the controller's tests say they are done, and the watcher's timer "
+        "may not wait (SPEC D5)."),
 }
 
 # What the headless launcher will not run. Recorded data lives in the IDE
