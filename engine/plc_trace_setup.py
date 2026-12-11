@@ -3,7 +3,8 @@
 
 SPEC 6.8 steps 1 to 3. Everything here happens offline, so a refusal costs
 the controller nothing: the flags, the job, the CRC and the IDE's download
-info, the task's period, and the trace object: cdsint_trace created and
+info (those gates are engine/plc_held.py's, shared with plc test), the
+task's period, and the trace object: cdsint_trace created and
 configured in memory, or the one --name names, as the project has it. What
 happens online is engine/plc_trace.py, whose TraceTrip is this with the
 recording added.
@@ -20,10 +21,11 @@ from __future__ import print_function
 
 import time
 
-from cds.core import trace_job, trace_run
-from engine import entry, plc_crc, plc_keep
+from cds.core import trace_job
+from engine import entry
 from engine import ide_private, trace_config, trace_objects, trace_plugin
-from engine.plc_trip import Trip, one_line
+from engine.plc_held import HeldTrip
+from engine.plc_trip import one_line
 
 # The only name this command gives a trace. D7's one self-answered prompt
 # (OVERWRITE_PROMPT) is safe only while this name is cdsint's alone.
@@ -37,20 +39,20 @@ NO_MEMBER = (
     % ide_private.MEMBER)
 
 
-class TraceSetup(Trip):
+class TraceSetup(HeldTrip):
     """The trip to the controller, as far as a trace object in memory.
 
-    `clock` and `buffers_for` are the two seams a test replaces: the wall
-    clock the wait measures against, and the function that reaches the
-    private buffer member (engine/ide_private.py), which needs clr.
+    The gates before the login (the wait, the CRC, the IDE's download info,
+    is_uptodate) are HeldTrip's, shared with plc test. `clock` and
+    `buffers_for` are the two seams a test replaces: the wall clock the wait
+    measures against, and the function that reaches the private buffer
+    member (engine/ide_private.py), which needs clr.
     """
 
     def __init__(self, args, ide_globals, clock=time.time,
                  buffers_for=ide_private.setter_for):
-        Trip.__init__(self, "trace", args, ide_globals)
-        self.clock = clock
+        HeldTrip.__init__(self, "trace", args, ide_globals, clock)
         self.buffers_for = buffers_for
-        self.hold = entry.borrowed(ide_globals, trace_run.HOLD_GLOBAL)
         self.job = None
         self.api = None             # the trace object, in memory only
         self.set_buffers = None     # found before login, called after step 5
@@ -58,21 +60,9 @@ class TraceSetup(Trip):
                            "resolution": None, "duration_s": None,
                            "buffer": None, "files": {}, "variables": [],
                            "complete": False, "trigger": None,
-                           "trace": TRACE_NAME, "uptodate": None,
-                           "stopped_early": None})
+                           "trace": TRACE_NAME, "stopped_early": None})
 
     # -- before anything is touched ----------------------------------------
-
-    def may_run(self):
-        """A wait lent to this run. None if there is one.
-
-        --gateway is reach_the_device's check, as for every plc command.
-        """
-        if self.hold is None:
-            return ("this run cannot wait: a recording holds the script for "
-                    "duration_s, and that is only allowed in a --noUI run, "
-                    "where there is no window to freeze (SPEC D5)")
-        return None
 
     def can_script_traces(self):
         """The CODESYS Trace package, before the controller is reached: a
@@ -100,56 +90,6 @@ class TraceSetup(Trip):
     def _found_from_the_job(self):
         for key in ("task", "duration_s", "resolution"):
             self.found[key] = self.job[key]
-
-    def holds_our_download(self):
-        """The controller's CRC MATCHes this copy's record. None if it does.
-
-        MATCH says nobody else has downloaded to the controller since this
-        copy did. Whether this copy has changed since is the_program_is_
-        unchanged's question.
-        """
-        problem = self.connected(self._pull_the_crc)
-        if problem:
-            return problem
-        answer = self.judge_crc()
-        why, self.found["why"] = self.found["why"], None
-        if answer != plc_crc.MATCH:
-            return ("the controller's CRC is %s: %s. What it runs is not "
-                    "known to be this working copy's program, so the "
-                    "variables could not be trusted to mean what the project "
-                    "says; run plc download -y first" % (answer, why))
-        self.note("crc: %s, %s" % (answer, why))
-        return None
-
-    def the_ide_agrees(self):
-        """The IDE's download info here names what the controller holds.
-
-        MATCH alone does not stop a Keep login downloading: without these
-        files beside the project it downloaded the whole application,
-        unasked (engine/plc_keep.py). None when they agree.
-        """
-        return plc_keep.the_ide_agrees(self)
-
-    def the_program_is_unchanged(self):
-        """The working copy still compiles to what was last downloaded.
-
-        is_uptodate answers without a build and was false for a program
-        edited in memory, a remapped IO channel and a changed EtherCAT cycle,
-        and true for an unchanged copy, cdsint_trace included (research
-        12.1, as corrected), so it is asked before cdsint_trace exists.
-        """
-        uptodate, problem = plc_keep.uptodate(self.application)
-        if problem:
-            return problem
-        if not uptodate:
-            return ("the working copy's program differs from what was last "
-                    "downloaded (the IDE's is_uptodate is false): code, IO "
-                    "mapping, device settings or libraries were changed. A "
-                    "Keep login would put that change on the controller, by "
-                    "online change or a full download, without asking. Save "
-                    "and run plc download -y first, or undo the change")
-        self.found["uptodate"] = True
-        return None
 
     # -- the trace, in memory -----------------------------------------------
 

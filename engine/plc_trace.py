@@ -22,10 +22,10 @@ from __future__ import print_function
 import os
 
 from cds.core import settings, trace_job, trace_run, trace_samples, trace_types
-from engine import (entry, plc_crc, plc_link, plc_trace_verdict, trace_save,
+from engine import (entry, plc_crc, plc_trace_verdict, trace_save,
                     unhandled)
 from engine.plc_trace_setup import TraceSetup
-from engine.plc_trip import RUNNING, Trip, first_problem, one_line
+from engine.plc_trip import Trip, one_line
 from engine.strings import safe_str
 
 # D7's one self-answered prompt: "The trace already exists on the device.
@@ -58,19 +58,8 @@ REPORT_KEYS = ("controller", "crc", "task", "period_us", "resolution",
 class TraceTrip(TraceSetup):
     """One plc trace run: the trip to the controller, plus the recording."""
 
-    # Ends application_runs' refusal; the watcher has plc run to point at.
-    not_started_here = ("this command does not start it: that would change "
-                        "the controller's state, which nobody asked for")
-
-    def before_online(self):
-        """Run right before each call that reaches the controller. None, or
-        why the call must not be made. The --project form has nothing to do
-        here: its credentials are handed over once, up front."""
-        return None
-
     def __init__(self, *args, **kwargs):
         TraceSetup.__init__(self, *args, **kwargs)
-        self.session = None         # the online application, while logged in
         self.editor = None
         self.csv_path = None
         self.shown = {}             # lower-case name -> what read_value said
@@ -80,30 +69,11 @@ class TraceTrip(TraceSetup):
 
     def recording(self):
         """Log in, check, record and save; always log out (SPEC 6.8, 4 to 8)."""
-        option = entry.borrowed(self.globals, "OnlineChangeOption")
-        if option is None:
-            return ("this IDE did not provide OnlineChangeOption, so a login "
-                    "that neither downloads nor makes an online change cannot "
-                    "be asked for explicitly")
-        self.session = self.online.create_online_application(self.application)
-        try:
-            return self._log_in(option.Keep) or first_problem([
-                self.names_resolve, self.types_reported, self.types_fit,
-                self.memory_fits,
-                self.application_runs, self.size_the_buffers, self.record,
-                self.save])
-        finally:
-            plc_link.logout(self.session)
-
-    def _log_in(self, keep):
-        """Keep: log in, applying whatever the program has that the controller
-        lacks. the_program_is_unchanged has already made that nothing."""
-        try:
-            self.session.login(keep, False)
-        except Exception as exc:
-            return plc_link.login_refusal(one_line(exc))
-        self.note("logged in with OnlineChangeOption.Keep")
-        return None
+        return self.through_a_keep_login([
+            self.names_resolve, self.types_reported, self.types_fit,
+            self.memory_fits,
+            self.application_runs, self.size_the_buffers, self.record,
+            self.save])
 
     # -- step 5: what the controller says about the names -------------------
 
@@ -204,15 +174,6 @@ class TraceTrip(TraceSetup):
         except settings.Invalid as exc:
             return None, safe_str(exc)
         return settings.resolve(written)["trace_memory_mb"], None
-
-    def application_runs(self):
-        """The application is running. This command does not start it."""
-        state = safe_str(getattr(self.session, "application_state", None))
-        if state != RUNNING:
-            return ("the application on the controller is in state %s, not "
-                    "%s. A stopped application records nothing, and %s"
-                    % (state, RUNNING, self.not_started_here))
-        return None
 
     def size_the_buffers(self):
         """Both buffers, through the private member found before login."""
